@@ -4,3 +4,5 @@ __pycache__/
 *.pyc
 syllabus.pdf
 assignments.db
+credentials.json
+token.json

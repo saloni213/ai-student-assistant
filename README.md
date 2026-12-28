@@ -27,15 +27,15 @@ Open `.env` and paste your OpenAI API key. Never share it or commit it.
 ## Try
 
 1. What is machine learning?
-2. Give me a real-life example of it.  (tests memory)
-3. When is my assignment due?  (it should say it doesn't know yet)
+2. Give me a real-life example of it. (tests memory)
+3. When is my assignment due? (it should say it doesn't know yet)
 
 ## Roadmap
 
 - [x] Phase 1: chatbot
-- [ ] Phase 2: read syllabus PDFs
-- [ ] Phase 3: search the syllabus (RAG)
-- [ ] Phase 4: extract assignments into a database
-- [ ] Phase 5: tools and Google Calendar
+- [x] Phase 2: read syllabus PDFs
+- [x] Phase 3: search the syllabus (RAG)
+- [x] Phase 4: extract assignments into a database
+- [x] Phase 5: tools and Google Calendar
 - [ ] Phase 6: reminders
 - [ ] Phase 7: testing and deployment

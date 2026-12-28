@@ -1,11 +1,14 @@
+"""AI Student Assistant: an agent that reads a syllabus and uses tools."""
+import json
 import os
 import sys
 
 import openai
 from dotenv import load_dotenv
-# from pdf_reader import add_syllabus
-from rag import build_prompt, load_syllabus
+
 from assignments import extract_assignments, list_assignments
+from rag import build_prompt, load_syllabus
+from tools import FUNCTIONS, TOOLS
 
 # "gemini" = free online tier, "ollama" = free model on your own computer
 PROVIDERS = {
@@ -23,8 +26,43 @@ SYSTEM_PROMPT = """
 You are an AI Student Assistant.
 Help students understand their courses, assignments and study topics.
 Explain things in simple language.
-You cannot read calendars yet. Never invent a deadline or course detail.
+Never invent a deadline or course detail.
+Use the tools for deadlines and for Google Calendar.
+Only add to the calendar when the student asks.
+Only say something was added if the tool result says so.
 """
+
+
+def run_tool(call):
+    """Run the tool the model asked for and return the result as text."""
+    name = call.function.name
+    print(f"  [using tool: {name}]")
+    try:
+        arguments = json.loads(call.function.arguments or "{}")
+        return FUNCTIONS[name](**arguments) or "No results."
+    except Exception as error:  # tell the model, don't crash
+        return f"The tool failed: {error}"
+
+
+def run_agent(client, model, system_prompt, history):
+    """Let the model use tools until it has a final answer."""
+    for _ in range(10):  # a safety limit
+        response = client.chat.completions.create(
+            model=model,
+            messages=[{"role": "system", "content": system_prompt}] + history,
+            tools=TOOLS,
+        )
+        message = response.choices[0].message
+        # Keep the whole message: Gemini needs its extra fields sent back
+        history.append(message.model_dump(exclude_none=True))
+
+        if not message.tool_calls:
+            return message.content
+
+        for call in message.tool_calls:
+            history.append({"role": "tool", "tool_call_id": call.id,
+                            "content": run_tool(call)})
+    return "I stopped because that took too many steps."
 
 
 def main():
@@ -34,21 +72,20 @@ def main():
         sys.exit("PROVIDER must be gemini or ollama.")
     settings = PROVIDERS[provider]
 
-    # Ollama ignores the key, but the library needs some value
     api_key = "ollama" if provider == "ollama" else os.getenv("GEMINI_API_KEY")
     if not api_key:
         sys.exit("No API key found. Check your .env file.")
 
     client = openai.OpenAI(api_key=api_key, base_url=settings["base_url"])
-    history = []  # the chatbot's memory for this session
-    # system_prompt = add_syllabus(SYSTEM_PROMPT)
+    history = []
     collection = load_syllabus()
+
     try:
         extract_assignments(client, settings["model"])
     except (openai.OpenAIError, ValueError, KeyError, TypeError) as error:
         print(f"Could not extract assignments: {error}")
 
-    print("Welcome to AI Student Assistant! Type 'exit' to stop.\n")
+    print("Welcome! Type 'deadlines' to list them, or 'exit' to stop.\n")
 
     while True:
         question = input("Student: ").strip()
@@ -57,30 +94,24 @@ def main():
             break
         if not question:
             continue
-        
-        # if user asks for deadlines, print them and do not ask the model
         if question.lower() == "deadlines":
             print(list_assignments() or "No assignments saved.")
             continue
 
+        start = len(history)  # so we can undo a failed turn
         history.append({"role": "user", "content": question})
-        # Search with the last two questions, so follow-ups like "what time?" work
-        recent = [m["content"] for m in history[-3:] if m["role"] == "user"]
+
+        # Syllabus excerpts for this question
+        recent = [m["content"] for m in history if m["role"] == "user"][-2:]
         system_prompt = build_prompt(SYSTEM_PROMPT, collection, " ".join(recent))
-        
-        
+
         try:
-            response = client.chat.completions.create(
-                model=settings["model"],
-                messages=[{"role": "system", "content": system_prompt}] + history,
-            )
+            answer = run_agent(client, settings["model"], system_prompt, history)
         except openai.OpenAIError as error:
             print(f"\nSomething went wrong: {error}\n")
-            history.pop()
+            del history[start:]
             continue
 
-        answer = response.choices[0].message.content
-        history.append({"role": "assistant", "content": answer})
         print(f"\nAssistant: {answer}\n")
 
 
