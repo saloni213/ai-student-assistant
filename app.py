@@ -5,6 +5,7 @@ import openai
 from dotenv import load_dotenv
 # from pdf_reader import add_syllabus
 from rag import build_prompt, load_syllabus
+from assignments import extract_assignments, list_assignments
 
 # "gemini" = free online tier, "ollama" = free model on your own computer
 PROVIDERS = {
@@ -42,6 +43,10 @@ def main():
     history = []  # the chatbot's memory for this session
     # system_prompt = add_syllabus(SYSTEM_PROMPT)
     collection = load_syllabus()
+    try:
+        extract_assignments(client, settings["model"])
+    except (openai.OpenAIError, ValueError, KeyError, TypeError) as error:
+        print(f"Could not extract assignments: {error}")
 
     print("Welcome to AI Student Assistant! Type 'exit' to stop.\n")
 
@@ -52,11 +57,17 @@ def main():
             break
         if not question:
             continue
+        
+        # if user asks for deadlines, print them and do not ask the model
+        if question.lower() == "deadlines":
+            print(list_assignments() or "No assignments saved.")
+            continue
 
         history.append({"role": "user", "content": question})
         # Search with the last two questions, so follow-ups like "what time?" work
         recent = [m["content"] for m in history[-3:] if m["role"] == "user"]
         system_prompt = build_prompt(SYSTEM_PROMPT, collection, " ".join(recent))
+        
         
         try:
             response = client.chat.completions.create(
