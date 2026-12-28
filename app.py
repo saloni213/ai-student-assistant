@@ -3,6 +3,7 @@ import sys
 
 import openai
 from dotenv import load_dotenv
+from pdf_reader import add_syllabus
 
 # "gemini" = free online tier, "ollama" = free model on your own computer
 PROVIDERS = {
@@ -20,7 +21,7 @@ SYSTEM_PROMPT = """
 You are an AI Student Assistant.
 Help students understand their courses, assignments and study topics.
 Explain things in simple language.
-You cannot read files or calendars yet. Never invent a deadline or course detail.
+You cannot read calendars yet. Never invent a deadline or course detail.
 """
 
 
@@ -38,6 +39,7 @@ def main():
 
     client = openai.OpenAI(api_key=api_key, base_url=settings["base_url"])
     history = []  # the chatbot's memory for this session
+    system_prompt = add_syllabus(SYSTEM_PROMPT)
 
     print("Welcome to AI Student Assistant! Type 'exit' to stop.\n")
 
@@ -54,7 +56,7 @@ def main():
         try:
             response = client.chat.completions.create(
                 model=settings["model"],
-                messages=[{"role": "system", "content": SYSTEM_PROMPT}] + history,
+                messages=[{"role": "system", "content": system_prompt}] + history,
             )
         except openai.OpenAIError as error:
             print(f"\nSomething went wrong: {error}\n")
