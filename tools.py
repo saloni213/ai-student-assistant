@@ -71,7 +71,7 @@ def make_event(name, day, time, note):
     return event
 
 
-def add_to_calendar(name):
+def add_to_calendar(name, ask=input):
     db = connect()
     row = db.execute(
         "SELECT name, due_date, due_time, description FROM assignments "
@@ -81,7 +81,7 @@ def add_to_calendar(name):
         return f"No assignment called '{name}'. Saved ones:\n{list_assignments()}"
 
     event = make_event(*row)
-    answer = input(f"Add '{row[0]}' ({row[1]}) to Google Calendar? (y/n) ")
+    answer = ask(f"Add '{row[0]}' ({row[1]}) to Google Calendar? (y/n) ")
     if answer.strip().lower() != "y":
         return "The student said no, so nothing was added."
 

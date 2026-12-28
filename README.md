@@ -1,41 +1,43 @@
 # AI Student Assistant
 
-Phase 1: a terminal chatbot that helps students and remembers the conversation.
+An AI agent that reads a course syllabus, answers questions about it,
+tracks deadlines and adds them to Google Calendar.
 
-## Setup (Mac / Linux)
+## Features
 
-    cd ai-student-assistant
+- Chat about your syllabus (RAG with ChromaDB)
+- Automatic assignment and exam extraction (SQLite)
+- Google Calendar integration using tool calling
+- Daily Mac reminders
+- Web interface (Streamlit) and terminal version
+- Runs on Google Gemini's free tier or locally with Ollama
+
+## Setup
+
     python3 -m venv venv
     source venv/bin/activate
     pip install -r requirements.txt
-    cp env.example .env
 
-## Setup (Windows PowerShell)
+Create a `.env` file:
 
-    cd ai-student-assistant
-    py -m venv venv
-    venv\Scripts\Activate.ps1
-    pip install -r requirements.txt
-    copy env.example .env
+    PROVIDER=gemini
+    GEMINI_API_KEY=your_key_here
 
-Open `.env` and paste your OpenAI API key. Never share it or commit it.
+For Google Calendar: enable the Calendar API in Google Cloud, create a
+Desktop app OAuth client, add yourself as a test user, and save the
+downloaded file as `credentials.json` in this folder.
+
+Put your syllabus here as `syllabus.pdf`, or upload it in the web app.
 
 ## Run
 
-    python app.py
+    streamlit run web.py      # web app
+    python app.py             # terminal
+    python reminders.py 60    # show deadlines in the next 60 days
+    python reminders.py install   # daily reminder (macOS only)
 
-## Try
+## Limitations
 
-1. What is machine learning?
-2. Give me a real-life example of it. (tests memory)
-3. When is my assignment due? (it should say it doesn't know yet)
-
-## Roadmap
-
-- [x] Phase 1: chatbot
-- [x] Phase 2: read syllabus PDFs
-- [x] Phase 3: search the syllabus (RAG)
-- [x] Phase 4: extract assignments into a database
-- [x] Phase 5: tools and Google Calendar
-- [ ] Phase 6: reminders
-- [ ] Phase 7: testing and deployment
+- One course and one user at a time
+- Scanned PDFs are not supported
+- Extracted dates should be checked against the syllabus
