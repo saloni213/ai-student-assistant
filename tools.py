@@ -53,6 +53,11 @@ def make_event(name, day, time, note):
         "summary": f"Due: {name}",
         "description": note or "",
         "status": "confirmed",
+        # Pop-up alerts 3 days and 1 day before
+        "reminders": {"useDefault": False, "overrides": [
+            {"method": "popup", "minutes": 3 * 24 * 60},
+            {"method": "popup", "minutes": 24 * 60},
+        ]},
     }
     if time and time != "null":
         due = datetime.fromisoformat(f"{day}T{time}")
