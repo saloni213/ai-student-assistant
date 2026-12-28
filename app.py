@@ -3,7 +3,8 @@ import sys
 
 import openai
 from dotenv import load_dotenv
-from pdf_reader import add_syllabus
+# from pdf_reader import add_syllabus
+from rag import build_prompt, load_syllabus
 
 # "gemini" = free online tier, "ollama" = free model on your own computer
 PROVIDERS = {
@@ -39,7 +40,8 @@ def main():
 
     client = openai.OpenAI(api_key=api_key, base_url=settings["base_url"])
     history = []  # the chatbot's memory for this session
-    system_prompt = add_syllabus(SYSTEM_PROMPT)
+    # system_prompt = add_syllabus(SYSTEM_PROMPT)
+    collection = load_syllabus()
 
     print("Welcome to AI Student Assistant! Type 'exit' to stop.\n")
 
@@ -52,7 +54,10 @@ def main():
             continue
 
         history.append({"role": "user", "content": question})
-
+        # Search with the last two questions, so follow-ups like "what time?" work
+        recent = [m["content"] for m in history[-3:] if m["role"] == "user"]
+        system_prompt = build_prompt(SYSTEM_PROMPT, collection, " ".join(recent))
+        
         try:
             response = client.chat.completions.create(
                 model=settings["model"],
