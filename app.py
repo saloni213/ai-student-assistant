@@ -1,11 +1,20 @@
-"""AI Student Assistant - Phase 1: a chatbot that remembers the conversation."""
 import os
 import sys
 
 import openai
 from dotenv import load_dotenv
 
-MODEL = "gpt-6-luna"
+# "gemini" = free online tier, "ollama" = free model on your own computer
+PROVIDERS = {
+    "gemini": {
+        "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+        "model": "gemini-3.5-flash-lite",
+    },
+    "ollama": {
+        "base_url": "http://localhost:11434/v1",
+        "model": "llama3.2",
+    },
+}
 
 SYSTEM_PROMPT = """
 You are an AI Student Assistant.
@@ -16,13 +25,19 @@ You cannot read files or calendars yet. Never invent a deadline or course detail
 
 
 def main():
-    # Read the secret key from the .env file
     load_dotenv()
-    if not os.getenv("OPENAI_API_KEY"):
-        sys.exit("No API key found. Create a .env file (see README.md).")
+    provider = os.getenv("PROVIDER", "gemini")
+    if provider not in PROVIDERS:
+        sys.exit("PROVIDER must be gemini or ollama.")
+    settings = PROVIDERS[provider]
 
-    client = openai.OpenAI()  # picks up OPENAI_API_KEY automatically
-    history = []              # the chatbot's memory for this session
+    # Ollama ignores the key, but the library needs some value
+    api_key = "ollama" if provider == "ollama" else os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        sys.exit("No API key found. Check your .env file.")
+
+    client = openai.OpenAI(api_key=api_key, base_url=settings["base_url"])
+    history = []  # the chatbot's memory for this session
 
     print("Welcome to AI Student Assistant! Type 'exit' to stop.\n")
 
@@ -37,18 +52,16 @@ def main():
         history.append({"role": "user", "content": question})
 
         try:
-            # Send the whole conversation, so the model has the context
-            response = client.responses.create(
-                model=MODEL,
-                instructions=SYSTEM_PROMPT,
-                input=history,
+            response = client.chat.completions.create(
+                model=settings["model"],
+                messages=[{"role": "system", "content": SYSTEM_PROMPT}] + history,
             )
         except openai.OpenAIError as error:
             print(f"\nSomething went wrong: {error}\n")
-            history.pop()  # forget the question that failed
+            history.pop()
             continue
 
-        answer = response.output_text
+        answer = response.choices[0].message.content
         history.append({"role": "assistant", "content": answer})
         print(f"\nAssistant: {answer}\n")
 
